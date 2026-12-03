@@ -31,9 +31,26 @@ jobs:
           f=$(find . -name settings.gradle.kts -not -path '*/node_modules/*' | head -n 1)
           echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
 
+      - name: Cek isi proyek
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: |
+          pwd
+          ls -la
+          ls app || true
+          gradle --version
+
       - name: Build APK debug
         working-directory: ${{ steps.proj.outputs.dir }}
-        run: gradle assembleDebug --stacktrace --no-daemon
+        run: gradle assembleDebug --console=plain --no-daemon 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0
+
+      - name: Ringkasan error
+        if: failure()
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: |
+          echo "=== PENYEBAB ERROR ==="
+          grep -n -A 12 "What went wrong" build.log || tail -n 40 build.log
+          echo "=== ERROR KOTLIN/AAPT ==="
+          grep -n -E "^e: |error:|AAPT" build.log | head -n 40 || true
 
       - name: Unggah APK
         uses: actions/upload-artifact@v4
